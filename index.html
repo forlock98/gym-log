@@ -18,13 +18,13 @@
       content="black-translucent"
     />
     <meta name="apple-mobile-web-app-title" content="GymLog" />
-    <link rel="apple-touch-icon" href="icon-192.svg" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 
     <!-- Tailwind (CDN — no build step) -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="vendor/tailwind.js"></script>
 
     <!-- Dexie (IndexedDB wrapper — offline, persistent) -->
-    <script src="https://unpkg.com/dexie@3/dist/dexie.js"></script>
+    <script src="vendor/dexie.js"></script>
 
     <style>
       /* Lock full height, prevent iOS overscroll bounce */
@@ -154,6 +154,10 @@
             >
               <option value="">— No Program —</option>
             </select>
+            <details id="warmup" class="hidden mt-2 bg-gray-800/60 border border-gray-700/60 rounded-xl px-3 py-2">
+              <summary class="text-xs font-semibold text-amber-300 cursor-pointer">🔥 Warm-up</summary>
+              <p id="warmup-text" class="text-xs text-gray-300 mt-2 leading-relaxed"></p>
+            </details>
           </div>
 
           <!-- Exercise -->
@@ -179,13 +183,18 @@
                 style="max-height: 280px; overflow-y: auto"
               ></div>
             </div>
+            <p id="pair-label" class="text-xs font-bold text-indigo-300 mt-1 hidden"></p>
             <p id="last-hint" class="text-xs text-blue-400 mt-1 hidden"></p>
+            <details id="cue" class="hidden mt-1">
+              <summary class="text-xs font-semibold text-gray-400 cursor-pointer">ⓘ How to do it</summary>
+              <p id="cue-text" class="text-xs text-gray-300 mt-1 leading-relaxed"></p>
+            </details>
           </div>
 
           <!-- Weight + Unit -->
           <div class="flex gap-2 mb-3">
             <div class="flex-1">
-              <label
+              <label id="lbl-weight"
                 class="block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1"
                 >Weight</label
               >
@@ -211,7 +220,7 @@
           <!-- Reps + Sets -->
           <div class="flex gap-3 mb-5">
             <div class="flex-1">
-              <label
+              <label id="lbl-reps"
                 class="block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1"
                 >Reps</label
               >
@@ -224,7 +233,7 @@
               />
             </div>
             <div class="flex-1" id="sets-count-wrap">
-              <label
+              <label id="lbl-sets"
                 class="block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1"
                 >Sets</label
               >
@@ -250,6 +259,40 @@
               class="w-full bg-gray-800 rounded-xl px-4 py-3 text-white border border-gray-700 focus:border-blue-500 focus:outline-none text-base"
             >
               <option value="">— Select —</option>
+              <option value="Machine Maximum">⚙️ Machine Maximum</option>
+              <option value="Needs Improvement">📈 Needs Improvement</option>
+              <option value="Rough Set">💢 Rough Set</option>
+            </select>
+          </div>
+
+          <!-- Superset partner (shown when the exercise is part of a pair) -->
+          <div id="partner-block" class="hidden mb-4 border border-indigo-700/70 bg-indigo-950/40 rounded-2xl p-3">
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div class="min-w-0">
+                <p id="partner-title" class="text-sm font-extrabold text-indigo-200"></p>
+                <p id="partner-hint" class="text-xs text-blue-400 hidden"></p>
+              </div>
+              <button type="button" onclick="dismissPartner()" class="shrink-0 text-xs text-gray-400 underline">Only one</button>
+            </div>
+            <details id="partner-cue" class="hidden mb-2">
+              <summary class="text-xs font-semibold text-gray-400 cursor-pointer">ⓘ How to do it</summary>
+              <p id="partner-cue-text" class="text-xs text-gray-300 mt-1 leading-relaxed"></p>
+            </details>
+            <div class="flex gap-3 mb-2">
+              <div class="flex-1 min-w-0">
+                <label id="lbl-weight-b" class="block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Weight</label>
+                <input type="number" id="log-weight-b" placeholder="0" min="0" step="any"
+                  class="w-full bg-gray-800 rounded-xl px-4 py-3 text-white border border-gray-700 focus:border-blue-500 focus:outline-none text-2xl font-bold" />
+              </div>
+              <div class="flex-1 min-w-0">
+                <label id="lbl-reps-b" class="block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Reps</label>
+                <input type="number" id="log-reps-b" placeholder="0" min="1"
+                  class="w-full bg-gray-800 rounded-xl px-4 py-3 text-white border border-gray-700 focus:border-blue-500 focus:outline-none text-2xl font-bold" />
+              </div>
+            </div>
+            <select id="log-feedback-b"
+              class="w-full bg-gray-800 rounded-xl px-4 py-3 text-white border border-gray-700 focus:border-blue-500 focus:outline-none text-base">
+              <option value="">— Set feedback —</option>
               <option value="Machine Maximum">⚙️ Machine Maximum</option>
               <option value="Needs Improvement">📈 Needs Improvement</option>
               <option value="Rough Set">💢 Rough Set</option>
@@ -603,6 +646,13 @@
                   />
                 </div>
               </div>
+              <select id="lib-ex-type"
+                class="w-full mb-3 bg-gray-700 rounded-xl px-3 py-2.5 text-white border border-gray-600 focus:border-blue-500 focus:outline-none text-sm">
+                <option value="weight">Weight × reps</option>
+                <option value="bodyweight">Bodyweight (weight optional)</option>
+                <option value="timed">Timed (seconds)</option>
+                <option value="assisted">Assisted (less weight is better)</option>
+              </select>
               <button
                 onclick="addExerciseToLib()"
                 class="w-full bg-blue-600 hover:bg-blue-500 rounded-xl py-3 text-base font-bold transition-colors"
@@ -783,6 +833,18 @@
         programExercises: "++id, programId, exerciseLibId, order",
       });
 
+      // Version 6: meta flags (one-time data updates)
+      db.version(6).stores({
+        exercises: "++id, &name",
+        sets: "++id, exerciseId, date, weight, reps, unit",
+        sessions: "++id, &date",
+        coffee: "++id, date",
+        exercisesLib: "++id, name, muscleGroup",
+        programs: "++id, name",
+        programExercises: "++id, programId, exerciseLibId, order",
+        meta: "key",
+      });
+
       // ─────────────────────── PREBUILT EXERCISES ───────────────────────
       // Add or remove exercises here — they are seeded once on first run.
       const PREBUILT_EXERCISES = [
@@ -863,12 +925,6 @@
         { name: "Cable Wrist Curl", muscleGroup: "Wrist" },
       ];
 
-      async function seedExercisesLib() {
-        const count = await db.exercisesLib.count();
-        if (count > 0) return; // already seeded
-        await db.exercisesLib.bulkAdd(PREBUILT_EXERCISES);
-      }
-
       // ─────────────────────── PREBUILT PROGRAMS ───────────────────────
       // Edit program names and exercise lists here.
       // Exercise names must exactly match names in PREBUILT_EXERCISES (or ones you added).
@@ -911,7 +967,7 @@
           name: "Pull Day", // ← rename to e.g. 'Leg Day'
           exercises: [
             "Deadlift",
-            "Pull Up",
+            "Pull-Up",
             "Cable Row",
             "Lateral Pulldown",
             "Barbell Row",
@@ -933,47 +989,160 @@
       ];
 
       async function seedPrograms() {
-        const count = await db.programs.count();
-        if (count > 0) return; // already seeded
         const allLib = await db.exercisesLib.toArray();
         for (const prog of PREBUILT_PROGRAMS) {
           const progId = await db.programs.add({ name: prog.name });
           let order = 0;
           for (const exName of prog.exercises) {
-            const lib = allLib.find(
-              (e) => e.name.toLowerCase() === exName.toLowerCase(),
-            );
+            const lib = allLib.find((e) => sameName(e.name, exName));
             if (lib) {
-              await db.programExercises.add({
-                programId: progId,
-                exerciseLibId: lib.id,
-                order: order++,
-              });
+              await db.programExercises.add({ programId: progId, exerciseLibId: lib.id, order: order++ });
             }
           }
         }
+      }
+
+      // ─────────────────────── LEAN MUSCLE PLAN (Day A / B / C) ───────────────────────
+      const WARMUP =
+        "About 8 min: 10 arm circles each way, 15 band or cable pull-aparts, 10 scapular push-ups, 10 band external rotations per arm (an easy bike or walk is fine if the knee allows). Before 1A do 1–2 light ramp-up sets.";
+
+      // [name, muscle group, type, how-to cue]
+      const move = (name, muscleGroup, cue, type) => ({ name, muscleGroup, cue, type });
+      const M = {
+        inclineDbPress: move("Incline Dumbbell Press", "Chest", "Bench at about 30°. Elbows roughly 45° from your torso, not flared. Lower for 2–3 s to a stretch in the chest, press up without slamming the lockout."),
+        chestSupRow: move("Chest-Supported Dumbbell Row", "Back", "Chest on a 30–45° bench. Row toward the hip with elbows close, squeeze 1 s. No shrugging."),
+        latPulldown: move("Lateral Pulldown", "Back", "Slight lean back, chest up. Pull the elbows down toward your ribs rather than yanking with the hands. Control the way up; no swinging."),
+        ropePushdown: move("Triceps Rope Pushdown", "Triceps", "Elbows pinned to your sides. Spread the rope at the bottom, control the way up. Don't lean over the stack."),
+        dbLatRaise: move("Dumbbell Lateral Raise", "Shoulders", "Light weight. Soft elbows, lead with the elbows up to shoulder height, 2 s down. No shrugging or swinging."),
+        hammer: move("Hammer Curl", "Biceps", "Elbows by your sides, thumbs up. No swinging; lower for 2 s."),
+        reversePec: move("Reversed Pectoral Fly Machine", "Back", "Chest against the pad, arms slightly bent. Sweep the arms back and out to shoulder height, squeeze 1 s, 2 s back. Light weight; don't shrug."),
+        machineShoulder: move("Shoulder Press Machine", "Shoulders", "Seat so the handles start at about shoulder height, back flat on the pad. Press up without arching, lower for 2 s, stop just short of lockout."),
+        crossover: move("Cable Crossover", "Chest", "Slight forward lean, soft elbows, bring the hands together in an arc and squeeze 1 s. Control the stretch; don't let the shoulders roll forward."),
+        cableCurl: move("Cable Biceps Curl", "Biceps", "Stand tall, elbows pinned to your sides. Curl up, squeeze 1 s, lower for 2–3 s. Don't lean back."),
+        kneeRaise: move("Hanging Knee Raise", "Core", "Curl the pelvis up (tuck), don't swing. Knees to chest, lower slowly. If your grip fails first, use straps or the captain's chair.", "bodyweight"),
+        backExt: move("Back Extension", "Back", "Hips on the pad, spine long. Hinge down, then raise until the body is in a straight line; don't hyperextend. Squeeze the glutes at the top."),
+        chestPressM: move("Chest Press Machine", "Chest", "Seat so the handles are mid-chest. Shoulder blades back and down, elbows about 45°. Lower for 2 s, press without shrugging."),
+        rowMachine: move("Row Machine", "Back", "Chest on the pad, sit tall. Pull the handles back with elbows close to your sides and squeeze the shoulder blades for 1 s. Don't shrug."),
+        seatedDbPress: move("Seated Dumbbell Shoulder Press", "Shoulders", "Back supported, dumbbells start at ear height, press up and slightly inward. Don't arch the lower back; stop just short of lockout."),
+        oneArmRow: move("Dumbbell Row", "Back", "One hand on a bench, both feet on the floor (don't kneel on the left knee), back flat. Pull the dumbbell toward your hip with the elbow close, squeeze 1 s, lower with control. No twisting."),
+        facePull: move("Face Pull", "Shoulders", "Cable at upper-chest height. Pull the rope toward your face with elbows high and wide, rotate the hands back at the end. Light weight; no leaning back."),
+        overheadExt: move("Overhead Cable Triceps Extension", "Triceps", "Elbows by your ears and still. Extend fully, then lower slowly for a stretch behind the head."),
+        inclineCurl: move("Incline Dumbbell Curl", "Biceps", "Bench at 45–60°, arms hanging behind the body for a deep stretch. Curl without swinging the elbows forward; lower for 2–3 s."),
+        shrug: move("Shoulder Shrug", "Shoulders", "Hold the dumbbells by your sides, lift the shoulders straight up toward the ears, pause 1 s, lower slowly. Don't roll the shoulders."),
+        cableLatRaise: move("Single-Arm Cable Lateral Raise", "Shoulders", "Cable low, arm across the body. Lead with the elbow to shoulder height, keep the shoulder down."),
+        cableCrunch: move("Cable Crunch", "Core", "Hips stay fixed. Curl the ribs toward the pelvis instead of just folding at the hips. Breathe out at the bottom."),
+        plank: move("Plank", "Core", "Ribs down, glutes squeezed, straight line from head to heels. Stop the set when the hips sag.", "timed"),
+        sidePlank: move("Side Plank", "Core", "Elbow under the shoulder, body in a straight line from head to feet, hips lifted. Stop when the hips drop.", "timed"),
+        pecDeck: move("Pectoral Fly Machine", "Chest", "Slight bend in the elbows, as if hugging a tree. Stretch at the start, squeeze 1 s in the middle. Don't let the shoulders roll forward."),
+        assistedPullUp: move("Assisted Pull-Up", "Back", "Start from a dead hang, pull the shoulder blades down first, chest to the bar, lower for 2–3 s. Use just enough assistance to hit the reps. If the knee pad bothers the left knee, use the foot platform or a band instead.", "assisted"),
+        cableRow: move("Cable Row", "Back", "Sit tall, ribs down. Pull the elbows back to your sides and squeeze the shoulder blades for 1 s. Don't rock the torso."),
+        barPushdown: move("Triceps Pushdown (Straight Bar)", "Triceps", "Elbows pinned to your sides, push down to full extension, control the way up. Don't lean over the stack or flare the elbows."),
+        ezCurl: move("EZ-Bar Curl", "Biceps", "Elbows pinned, no body swing, 2 s down. Stop 1–2 reps short of failure."),
+        skull: move("Skull Crusher", "Triceps", "Lie on a bench, bar over your chest, elbows pointing up and still. Lower the bar toward your forehead for 2–3 s, then extend without flaring the elbows. Keep it light."),
+        flatDbPress: move("Flat Dumbbell Press", "Chest", "Shoulder blades pinched back and down, feet planted. Elbows about 45°, lower for 2–3 s to a stretch in the chest, press up and slightly inward."),
+        dbReverseFly: move("Dumbbell Reverse Fly", "Shoulders", "Chest on a 30–45° bench. Slight elbow bend, sweep the arms out to shoulder height and squeeze 1 s. Light weights; no swinging."),
+        wristCurl: move("Dumbell PU Wrist Curl", "Wrist", "Forearms resting on your thighs or a bench, palms up. Curl the weight with the wrists only and lower slowly for a full stretch."),
+        deadBug: move("Dead Bug", "Core", "Lie on your back, arms up, hips and knees at 90°. Slowly lower the opposite arm and leg while your low back stays pressed into the floor. Breathe out as you extend.", "bodyweight"),
+      };
+
+      // Each row is one superset pair: A then B.
+      const PLAN = [
+        { name: "Day A", pairs: [
+          [M.inclineDbPress, M.chestSupRow], [M.latPulldown, M.ropePushdown], [M.dbLatRaise, M.hammer],
+          [M.reversePec, M.machineShoulder], [M.crossover, M.cableCurl], [M.kneeRaise, M.backExt] ] },
+        { name: "Day B", pairs: [
+          [M.chestPressM, M.rowMachine], [M.seatedDbPress, M.oneArmRow], [M.facePull, M.overheadExt],
+          [M.inclineCurl, M.shrug], [M.cableLatRaise, M.cableCrunch], [M.plank, M.sidePlank] ] },
+        { name: "Day C", pairs: [
+          [M.pecDeck, M.assistedPullUp], [M.cableRow, M.barPushdown], [M.ezCurl, M.skull],
+          [M.flatDbPress, M.dbReverseFly], [M.dbLatRaise, M.wristCurl], [M.backExt, M.deadBug] ] },
+      ];
+
+      /** Adds Day A/B/C once, without touching logged data. */
+      async function applyPlan() {
+        const lib = await db.exercisesLib.toArray();
+
+        async function ensureLib(m) {
+          let entry = lib.find((e) => sameName(e.name, m.name));
+          if (!entry) {
+            entry = { name: m.name, muscleGroup: m.muscleGroup, type: m.type || "weight", cue: m.cue };
+            entry.id = await db.exercisesLib.add({ ...entry });
+            lib.push(entry);
+          } else {
+            const changes = {};
+            if (m.type && !entry.type) changes.type = m.type;
+            if (!entry.cue) changes.cue = m.cue;
+            if (Object.keys(changes).length) {
+              await db.exercisesLib.update(entry.id, changes);
+              Object.assign(entry, changes);
+            }
+          }
+          return entry.id;
+        }
+
+        const programs = await db.programs.toArray();
+        for (const day of PLAN) {
+          const taken = programs.some((p) => sameName(p.name, day.name));
+          const programId = await db.programs.add({ name: taken ? `${day.name} (new plan)` : day.name, notes: WARMUP });
+          let order = 0;
+          for (let i = 0; i < day.pairs.length; i++) {
+            for (const m of day.pairs[i]) {
+              await db.programExercises.add({ programId, exerciseLibId: await ensureLib(m), order: order++, group: i + 1 });
+            }
+          }
+        }
+      }
+
+      /** First-run seeding and one-time updates. Flags stop deleted items coming back. */
+      async function ensureData() {
+        await db.transaction("rw", db.exercisesLib, db.programs, db.programExercises, db.meta, async () => {
+          if (!(await db.meta.get("seeded"))) {
+            if ((await db.exercisesLib.count()) === 0) await db.exercisesLib.bulkAdd(PREBUILT_EXERCISES.map((e) => ({ ...e })));
+            if ((await db.programs.count()) === 0) await seedPrograms();
+            await db.meta.put({ key: "seeded" });
+          }
+          if (!(await db.meta.get("pull-up-fix"))) {
+            await restorePullUp();
+            await db.meta.put({ key: "pull-up-fix" });
+          }
+          if (!(await db.meta.get("plan-abc"))) {
+            await applyPlan();
+            await db.meta.put({ key: "plan-abc" });
+          }
+        });
+      }
+
+      /** The old built-in Pull Day silently lost "Pull-Up" because of a spelling mismatch. */
+      async function restorePullUp() {
+        const prog = (await db.programs.toArray()).find((p) => p.name === "Pull Day");
+        const pullUp = (await db.exercisesLib.toArray()).find((e) => sameName(e.name, "Pull-Up"));
+        if (!prog || !pullUp) return;
+        const rows = await db.programExercises.where("programId").equals(prog.id).sortBy("order");
+        if (!rows.length || rows.some((r) => r.exerciseLibId === pullUp.id)) return;
+        rows.splice(1, 0, { programId: prog.id, exerciseLibId: pullUp.id });
+        for (let i = 0; i < rows.length; i++) await db.programExercises.put({ ...rows[i], order: i });
       }
 
       // ─────────────────────── STATE ───────────────────────
       let unit = localStorage.getItem("gymlog-unit") || "kg";
       let currentTab = "log";
       let editingSetId = null; // null = add mode, number = edit mode
+      let editingType = "weight";
+      let formUnit = unit; // unit shown in the form (the set's own unit while editing)
+      let formType = "weight";
+      let partner = null; // { name, type } when logging a superset
+      let pairDismissed = false;
+      let formSeq = 0;
+      let saving = false;
+      let lastLogDate = null;
       let librarySubTab = "exercises";
 
       // ─────────────────────── INIT ───────────────────────
       document.addEventListener("DOMContentLoaded", async () => {
-        const today = todayStr();
-        document.getElementById("log-date").value = formatDate(today);
-        document.getElementById("header-date").textContent = formatDate(today);
         document.getElementById("unit-toggle").textContent = unit;
-
-        await seedExercisesLib();
-        await seedPrograms();
+        await ensureData();
         await populateProgramDropdown();
-        await populateExerciseList(today);
-        await loadSessionIntoDropdowns(today);
-        updateTodayBtn();
-        await renderLog();
+        await showLogDate(todayStr());
         renderInstallBanner();
 
         if ("serviceWorker" in navigator) {
@@ -982,8 +1151,22 @@
       });
 
       // ─────────────────────── HELPERS ───────────────────────
+      /** Local calendar date → YYYY-MM-DD (toISOString would give the UTC day) */
+      function toISO(d) {
+        const p = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+      }
+      function parseISO(s) {
+        const [y, m, d] = s.split("-").map(Number);
+        return new Date(y, m - 1, d);
+      }
+      function addDays(iso, n) {
+        const d = parseISO(iso);
+        d.setDate(d.getDate() + n);
+        return toISO(d);
+      }
       function todayStr() {
-        return new Date().toISOString().split("T")[0];
+        return toISO(new Date());
       }
 
       /** Returns date as DD/MM/YYYY (from internal YYYY-MM-DD) */
@@ -998,11 +1181,9 @@
         if (parts.length !== 3) return null;
         const [day, month, year] = parts;
         if (!day || !month || year.length !== 4) return null;
-        const d = new Date(
-          `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`,
-        );
-        if (isNaN(d.getTime())) return null;
-        return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+        const iso = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+        // Round-trip so that impossible dates such as 31/02 are rejected
+        return /^\d{4}-\d{2}-\d{2}$/.test(iso) && toISO(parseISO(iso)) === iso ? iso : null;
       }
 
       /** Read the log-date input and return YYYY-MM-DD, or null if incomplete/invalid. */
@@ -1031,6 +1212,60 @@
         el.textContent = msg;
         document.body.appendChild(el);
         setTimeout(() => el.remove(), 2200);
+      }
+
+      const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+      function convert(weight, from, to) {
+        if ((from || "kg") === to) return weight;
+        return to === "kg" ? weight * 0.45359237 : weight / 0.45359237;
+      }
+
+      function formatLoad(s) {
+        const type = s.type || "weight";
+        const u = `<span class="text-xs text-gray-500 ml-0.5">${escHtml(s.unit || unit)}</span>`;
+        if ((type === "bodyweight" || type === "timed") && !s.weight) return "BW";
+        if (type === "bodyweight" || type === "timed") return `+${s.weight}${u}`;
+        if (type === "assisted") return `${s.weight}${u}<span class="text-[10px] text-gray-500 block">assist</span>`;
+        return `${s.weight}${u}`;
+      }
+
+      function formatCount(s) {
+        return s.type === "timed" ? `${s.reps}&nbsp;s` : `${s.reps}&nbsp;reps`;
+      }
+
+      function formatOneRM(s) {
+        return (s.type || "weight") === "weight" && s.weight > 0 ? `~${epley(s.weight, s.reps)}` : "—";
+      }
+
+      /** Consecutive rows sharing a group form one superset unit */
+      function groupUnits(rows) {
+        const units = [];
+        for (const r of rows) {
+          const prev = units[units.length - 1];
+          if (r.group != null && prev && prev.length === 1 && prev[0].group === r.group) prev.push(r);
+          else units.push([r]);
+        }
+        return units;
+      }
+
+      /** "1A", "1B", "2" … keyed by row */
+      function slotLabels(units) {
+        const map = new Map();
+        units.forEach((u, i) => u.forEach((r, j) => map.set(r, u.length > 1 ? `${i + 1}${"AB"[j]}` : `${i + 1}`)));
+        return map;
+      }
+
+      /** Program rows in order, with library details and slot labels */
+      async function programRows(programId) {
+        const rows = await db.programExercises.where("programId").equals(programId).sortBy("order");
+        const libs = await db.exercisesLib.bulkGet(rows.map((r) => r.exerciseLibId));
+        const full = rows.map((r, i) => ({ ...r, lib: libs[i] })).filter((r) => r.lib);
+        const units = groupUnits(full);
+        const slots = slotLabels(units);
+        const hasPairs = units.some((u) => u.length > 1);
+        full.forEach((r) => (r.slot = hasPairs ? slots.get(r) : ""));
+        return { rows: full, units };
       }
 
       /** Badge HTML for a program name */
@@ -1080,17 +1315,25 @@
           b.classList.toggle("text-blue-400", b.dataset.tab === tab);
           b.classList.toggle("text-gray-500", b.dataset.tab !== tab);
         });
-        if (tab === "history") await renderHistory();
+        if (tab === "log") {
+          await populateProgramDropdown();
+          await onProgramShown();
+          await renderLog();
+        }
+        if (tab === "history") await renderHistory(document.getElementById("history-search").value);
         if (tab === "coffee") await renderCoffeeTab();
         if (tab === "export") await renderStats();
         if (tab === "library") await renderLibraryTab();
       }
 
       // ─────────────────────── UNIT TOGGLE ───────────────────────
-      document.getElementById("unit-toggle").addEventListener("click", () => {
-        unit = unit === "kg" ? "lbs" : "kg";
+      document.getElementById("unit-toggle").addEventListener("click", async () => {
+        formUnit = formUnit === "kg" ? "lbs" : "kg";
+        document.getElementById("unit-toggle").textContent = formUnit;
+        if (editingSetId !== null) return; // only changes the set being edited
+        unit = formUnit;
         localStorage.setItem("gymlog-unit", unit);
-        document.getElementById("unit-toggle").textContent = unit;
+        await renderLog();
       });
 
       // ─────────────────────── SESSION (program per day) ───────────────────────
@@ -1116,7 +1359,18 @@
         const sel = document.getElementById("log-program");
         sel.value = session?.programId ? String(session.programId) : "";
         document.getElementById("log-feedback").value = ""; // always blank — per-set
+        await onProgramShown(date);
+      }
+
+      /** Refresh everything that depends on the selected program */
+      async function onProgramShown(date) {
+        const programId = parseInt(document.getElementById("log-program").value) || null;
+        const prog = programId ? await db.programs.get(programId) : null;
+        const warmup = document.getElementById("warmup");
+        warmup.classList.toggle("hidden", !prog?.notes);
+        document.getElementById("warmup-text").textContent = prog?.notes || "";
         await populateExerciseList(date);
+        await refreshExerciseForm();
       }
 
       /** Upsert the session record for the current date (programId only — feedback is per-set) */
@@ -1139,8 +1393,8 @@
         .getElementById("log-program")
         .addEventListener("change", async () => {
           await saveSession();
-          const date = getLogDate() || todayStr();
-          await populateExerciseList(date);
+          pairDismissed = false;
+          await onProgramShown(getLogDate() || todayStr());
         });
 
       // ─────────────────────── EXERCISE PICKER ───────────────────────
@@ -1169,17 +1423,13 @@
         if (programId) {
           const prog = await db.programs.get(programId);
           programName = prog?.name || "";
-          const progExs = await db.programExercises
-            .where("programId")
-            .equals(programId)
-            .sortBy("order");
-          const libs = await db.exercisesLib.bulkGet(
-            progExs.map((pe) => pe.exerciseLibId),
-          );
-          programExs = libs.filter(Boolean).map((lib) => ({
-            name: lib.name,
-            muscleGroup: lib.muscleGroup || "",
-            done: loggedToday.has(lib.name.toLowerCase()),
+          const { rows } = await programRows(programId);
+          programExs = rows.map((r) => ({
+            name: r.lib.name,
+            muscleGroup: r.lib.muscleGroup || "",
+            done: loggedToday.has(r.lib.name.toLowerCase()),
+            slot: r.slot,
+            group: r.group ?? null,
           }));
         }
 
@@ -1240,11 +1490,11 @@
         );
         if (filtProg.length) {
           html += `<div class="px-3 pt-2.5 pb-1 text-[10px] font-bold text-indigo-400 uppercase tracking-widest">${escHtml(programName)}</div>`;
-          // Unlogged first, then done (greyed)
-          const unlogged = filtProg.filter((e) => !e.done);
-          const done = filtProg.filter((e) => e.done);
-          [...unlogged, ...done].forEach((e) => {
-            html += exOption(e.name, e.muscleGroup, e.done, true);
+          // Unfinished supersets/exercises first, keeping each pair together
+          const units = groupUnits(filtProg);
+          units.sort((a, b) => a.every((e) => e.done) - b.every((e) => e.done));
+          units.flat().forEach((e) => {
+            html += exOption(e.name, e.muscleGroup, e.done, e.slot);
           });
         }
 
@@ -1258,7 +1508,7 @@
             html += `<div class="px-3 pb-1 text-[10px] font-bold text-gray-500 uppercase tracking-widest">Other</div>`;
           }
           filtOther.forEach(
-            (e) => (html += exOption(e.name, "", e.done, false)),
+            (e) => (html += exOption(e.name, "", e.done)),
           );
         }
 
@@ -1270,7 +1520,7 @@
           if (html)
             html += `<div class="mx-3 my-1 border-t border-gray-700/60"></div>`;
           html += `
-            <button type="button" data-pick="${escHtml(filter)}" onmousedown="selectExercise(this.dataset.pick)"
+            <button type="button" data-pick="${escHtml(filter)}" onclick="selectExercise(this.dataset.pick)"
               class="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-gray-700 transition-colors text-left">
               <span class="text-[11px] font-bold text-blue-500 uppercase tracking-wide mr-1">NEW</span>
               <span class="text-sm text-white font-medium">${escHtml(filter)}</span>
@@ -1287,7 +1537,7 @@
       }
 
       /** Build a single option row */
-      function exOption(name, muscle, done) {
+      function exOption(name, muscle, done, slot) {
         const textCls = done ? "text-gray-400" : "text-white";
         const checkBadge = done
           ? `<span class="flex items-center gap-1 text-green-500 text-xs font-bold shrink-0">
@@ -1299,9 +1549,10 @@
           ? `<span class="text-[10px] text-gray-500 shrink-0">${escHtml(muscle)}</span>`
           : "";
         return `
-          <button type="button" data-pick="${escHtml(name)}" onmousedown="selectExercise(this.dataset.pick)"
+          <button type="button" data-pick="${escHtml(name)}" onclick="selectExercise(this.dataset.pick)"
             class="w-full flex items-center justify-between px-3 py-2.5 hover:bg-gray-700 active:bg-gray-600 transition-colors text-left ${done ? "opacity-70" : ""}">
             <span class="flex items-center gap-2 min-w-0">
+              ${slot ? `<span class="text-[10px] font-bold text-indigo-300 w-6 shrink-0">${slot}</span>` : ""}
               <span class="text-sm font-medium ${textCls} truncate">${escHtml(name)}</span>
               ${muscleBadge}
             </span>
@@ -1309,168 +1560,238 @@
           </button>`;
       }
 
-      /** Select an exercise from the picker */
+      /** Select an exercise from the picker (a superset always opens as A then B) */
       async function selectExercise(name) {
-        document.getElementById("log-exercise").value = name;
-        document.getElementById("exercise-dropdown").classList.add("hidden");
-        pickerOpen = false;
-
-        // Show last-logged hint
-        const hint = document.getElementById("last-hint");
-        const all = await db.exercises.toArray();
-        const ex = all.find((x) => x.name.toLowerCase() === name.toLowerCase());
-        if (ex) {
-          const lastSet = await db.sets
-            .where("exerciseId")
-            .equals(ex.id)
-            .last();
-          if (lastSet) {
-            const feedbackPart = lastSet.feedback
-              ? ` · ${lastSet.feedback}`
-              : "";
-            hint.innerHTML = `Last: <strong>${lastSet.weight} ${lastSet.unit || unit} × ${lastSet.reps} reps</strong>${escHtml(feedbackPart)}`;
-            hint.classList.remove("hidden");
-          } else {
-            hint.classList.add("hidden");
-          }
-        } else {
-          hint.classList.add("hidden");
-        }
-
+        const item = pickerData.programExs.find((e) => sameName(e.name, name));
+        const first = item?.group != null ? pickerData.programExs.find((e) => e.group === item.group) : null;
+        document.getElementById("log-exercise").value = first ? first.name : name;
+        closePicker();
+        pairDismissed = false;
+        await refreshExerciseForm();
         document.getElementById("log-weight").focus();
       }
 
-      // Open picker on focus
-      document
-        .getElementById("log-exercise")
-        .addEventListener("focus", async () => {
-          pickerOpen = true;
-          await populateExerciseList(getLogDate() || todayStr());
-          renderExerciseDropdown(
-            document.getElementById("log-exercise").value.trim(),
-          );
-        });
+      async function libEntry(name) {
+        return name ? (await db.exercisesLib.toArray()).find((e) => sameName(e.name, name)) : undefined;
+      }
 
-      // Filter as user types
-      document.getElementById("log-exercise").addEventListener("input", (e) => {
-        renderExerciseDropdown(e.target.value.trim());
-      });
+      /** Text describing the most recent set (by date, then entry order) */
+      async function lastHint(name) {
+        const ex = name ? (await db.exercises.toArray()).find((x) => sameName(x.name, name)) : null;
+        if (!ex) return "";
+        const sets = await db.sets.where("exerciseId").equals(ex.id).toArray();
+        sets.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+        const s = sets[sets.length - 1];
+        if (!s) return "";
+        const type = s.type || "weight";
+        const u = escHtml(s.unit || unit);
+        const load =
+          type === "assisted" ? `${s.weight} ${u} assist`
+          : type === "weight" ? `${s.weight} ${u}`
+          : s.weight ? `+${s.weight} ${u}` : "BW";
+        const feedback = s.feedback ? ` · ${escHtml(s.feedback)}` : "";
+        return `Last: <strong>${load} × ${formatCount(s)}</strong>${feedback}`;
+      }
 
-      // Close on blur (small delay so onmousedown fires first)
-      document.getElementById("log-exercise").addEventListener("blur", () => {
-        setTimeout(() => {
-          document.getElementById("exercise-dropdown").classList.add("hidden");
-          pickerOpen = false;
-        }, 200);
-      });
+      function labelFields(suffix, type) {
+        document.getElementById(`lbl-weight${suffix}`).textContent =
+          type === "assisted" ? "Assistance" : type === "weight" ? "Weight" : "Added weight (opt)";
+        document.getElementById(`lbl-reps${suffix}`).textContent = type === "timed" ? "Seconds" : "Reps";
+      }
 
-      // Close on outside click
-      document.addEventListener("click", (e) => {
-        const wrap = document.getElementById("exercise-picker-wrap");
-        if (wrap && !wrap.contains(e.target)) {
-          document.getElementById("exercise-dropdown").classList.add("hidden");
-          pickerOpen = false;
+      function showText(id, textId, html) {
+        document.getElementById(id).classList.toggle("hidden", !html);
+        if (textId) document.getElementById(textId).innerHTML = html;
+      }
+
+      /** Update labels, hints, cues and the superset partner for the typed exercise */
+      async function refreshExerciseForm() {
+        const seq = ++formSeq;
+        const name = document.getElementById("log-exercise").value.trim();
+        const editing = editingSetId !== null;
+
+        const item = pickerData.programExs.find((e) => sameName(e.name, name));
+        const mate =
+          !editing && !pairDismissed && item?.group != null
+            ? pickerData.programExs.find((e) => e !== item && e.group === item.group)
+            : null;
+
+        const [entry, hint, mateEntry, mateHint] = await Promise.all([
+          libEntry(name),
+          lastHint(name),
+          libEntry(mate?.name),
+          lastHint(mate?.name),
+        ]);
+        if (seq !== formSeq) return; // a newer keystroke won
+
+        formType = editing ? editingType : entry?.type || "weight";
+        labelFields("", formType);
+        showText("last-hint", "last-hint", hint);
+        showText("cue", "cue-text", escHtml(entry?.cue || ""));
+
+        const hadPartner = partner !== null;
+        const previous = partner?.name;
+        partner = mate ? { name: mate.name, type: mateEntry?.type || "weight" } : null;
+
+        document.getElementById("partner-block").classList.toggle("hidden", !partner);
+        showText("pair-label", "pair-label", partner ? `Superset ${item.slot} + ${mate.slot}` : "");
+        document.getElementById("lbl-sets").textContent = partner ? "Rounds" : "Sets";
+        if (previous !== partner?.name) {
+          ["log-weight-b", "log-reps-b", "log-feedback-b"].forEach((id) => (document.getElementById(id).value = ""));
         }
+        // A superset is logged round by round; a single exercise defaults to 3 sets
+        if (!hadPartner && partner) document.getElementById("log-sets").value = "1";
+        if (hadPartner && !partner) document.getElementById("log-sets").value = "3";
+
+        if (partner) {
+          document.getElementById("partner-title").textContent = `${mate.slot} · ${mate.name}`;
+          labelFields("-b", partner.type);
+          showText("partner-hint", "partner-hint", mateHint);
+          showText("partner-cue", "partner-cue-text", escHtml(mateEntry?.cue || ""));
+        }
+      }
+
+      function dismissPartner() {
+        pairDismissed = true;
+        refreshExerciseForm();
+      }
+
+      function closePicker() {
+        document.getElementById("exercise-dropdown").classList.add("hidden");
+        pickerOpen = false;
+      }
+
+      async function openPicker() {
+        if (editingSetId !== null) return;
+        pickerOpen = true;
+        await populateExerciseList(getLogDate() || todayStr());
+        if (!pickerOpen) return; // closed while loading
+        renderExerciseDropdown(document.getElementById("log-exercise").value.trim());
+      }
+
+      const exInput = document.getElementById("log-exercise");
+      exInput.addEventListener("focus", openPicker);
+      exInput.addEventListener("click", () => { if (!pickerOpen) openPicker(); });
+      exInput.addEventListener("input", (e) => {
+        if (editingSetId !== null) return;
+        pickerOpen = true;
+        pairDismissed = false;
+        renderExerciseDropdown(e.target.value.trim());
+        refreshExerciseForm();
       });
+      exInput.addEventListener("blur", closePicker);
+      // Keep focus in the input while tapping or scrolling the list
+      document.getElementById("exercise-dropdown").addEventListener("mousedown", (e) => e.preventDefault());
 
       // ─────────────────────── ADD SET ───────────────────────
       document.getElementById("add-set-btn").addEventListener("click", addSet);
 
-      // Allow Enter key on reps/weight to trigger Add Set
-      ["log-weight", "log-reps", "log-sets"].forEach((id) => {
+      // Allow Enter key on the number fields to trigger Add Set
+      ["log-weight", "log-reps", "log-sets", "log-weight-b", "log-reps-b"].forEach((id) => {
         document.getElementById(id).addEventListener("keydown", (e) => {
           if (e.key === "Enter") addSet();
         });
       });
 
+      /** Read one exercise's inputs; returns null (with a message) if invalid */
+      function readEntry(suffix, type, label) {
+        const weightRaw = document.getElementById(`log-weight${suffix}`).value;
+        const weightOptional = type === "bodyweight" || type === "timed";
+        const weight = weightRaw === "" ? (weightOptional ? 0 : NaN) : Number(weightRaw);
+        const reps = Number(document.getElementById(`log-reps${suffix}`).value);
+        const who = label ? ` for ${label}` : "";
+        if (!Number.isFinite(weight) || weight < 0) {
+          showToast(`Enter a valid weight${who}`, "err");
+          return null;
+        }
+        if (!Number.isInteger(reps) || reps < 1) {
+          showToast(`Enter valid ${type === "timed" ? "seconds" : "reps"}${who}`, "err");
+          return null;
+        }
+        return { weight, reps };
+      }
+
       async function addSet() {
-        const weightRaw = document.getElementById("log-weight").value;
-        const repsRaw = document.getElementById("log-reps").value;
-        const weightVal = parseFloat(weightRaw);
-        const repsVal = parseInt(repsRaw);
-
-        if (isNaN(weightVal) || weightVal < 0) {
-          showToast("Enter a valid weight", "err");
-          return;
+        if (saving) return; // ignore double taps
+        saving = true;
+        try {
+          await saveSets();
+        } catch (err) {
+          showToast("Could not save: " + err.message, "err");
+        } finally {
+          saving = false;
         }
-        if (isNaN(repsVal) || repsVal < 1) {
-          showToast("Enter valid reps", "err");
-          return;
-        }
+      }
 
+      async function saveSets() {
         // ── UPDATE MODE ──────────────────────────────────────────
         if (editingSetId !== null) {
+          const entry = readEntry("", editingType);
+          if (!entry) return;
           const feedback = document.getElementById("log-feedback").value;
-          await db.sets.update(editingSetId, {
-            weight: weightVal,
-            reps: repsVal,
-            unit,
-            feedback,
-          });
+          await db.sets.update(editingSetId, { ...entry, unit: formUnit, feedback });
           showToast("Set updated ✓");
-          cancelEdit();
+          await cancelEdit();
           await renderLog();
           return;
         }
 
         // ── ADD MODE ─────────────────────────────────────────────
-        const exerciseName = document
-          .getElementById("log-exercise")
-          .value.trim();
-        const setsRaw = document.getElementById("log-sets").value;
+        const exerciseName = document.getElementById("log-exercise").value.trim();
         const date = getLogDate();
-        const setsCount = parseInt(setsRaw) || 1;
+        const rounds = Number(document.getElementById("log-sets").value || 1);
 
-        if (!exerciseName) {
-          showToast("Enter an exercise name", "err");
-          return;
-        }
-        if (!date) {
-          showToast("Enter a valid date (DD/MM/YYYY)", "err");
-          return;
+        if (!exerciseName) return showToast("Enter an exercise name", "err");
+        if (!date) return showToast("Enter a valid date (DD/MM/YYYY)", "err");
+        if (!Number.isInteger(rounds) || rounds < 1 || rounds > 20) {
+          return showToast(`${partner ? "Rounds" : "Sets"} must be 1–20`, "err");
         }
 
-        // Get or create exercise (case-insensitive lookup)
-        const all = await db.exercises.toArray();
-        let exercise = all.find(
-          (x) => x.name.toLowerCase() === exerciseName.toLowerCase(),
-        );
-        if (!exercise) {
-          const id = await db.exercises.add({ name: exerciseName });
-          exercise = { id, name: exerciseName };
+        await refreshExerciseForm(); // make sure type and partner match the typed name
+
+        const items = [{ suffix: "", name: exerciseName, type: formType, fb: "log-feedback" }];
+        if (partner) items.push({ suffix: "-b", name: partner.name, type: partner.type, fb: "log-feedback-b" });
+
+        for (const item of items) {
+          const entry = readEntry(item.suffix, item.type, items.length > 1 ? item.name : "");
+          if (!entry) return;
+          Object.assign(item, entry, { feedback: document.getElementById(item.fb).value });
         }
 
-        // Bulk-add sets (feedback is stored per set)
-        const feedback = document.getElementById("log-feedback").value;
-        const records = Array.from({ length: setsCount }, () => ({
-          exerciseId: exercise.id,
-          date,
-          weight: weightVal,
-          reps: repsVal,
-          unit,
-          feedback,
-        }));
-        await db.sets.bulkAdd(records);
+        await db.transaction("rw", db.exercises, db.sets, async () => {
+          const known = await db.exercises.toArray();
+          for (const item of items) {
+            const found = known.find((x) => sameName(x.name, item.name));
+            item.exerciseId = found ? found.id : await db.exercises.add({ name: item.name });
+          }
+          const records = [];
+          for (let r = 0; r < rounds; r++) {
+            for (const { exerciseId, weight, reps, type, feedback } of items) {
+              records.push({ exerciseId, date, weight, reps, unit: formUnit, type, feedback });
+            }
+          }
+          await db.sets.bulkAdd(records);
+        });
 
-        // Save session (programId only), then reset feedback dropdown
         await saveSession();
-        document.getElementById("log-feedback").value = "";
 
-        const label = setsCount > 1 ? `${setsCount} sets` : "1 set";
-        showToast(`${label} logged ✓`);
+        const n = rounds * items.length;
+        showToast(`${n} set${n > 1 ? "s" : ""} logged ✓`);
 
-        // Refresh datalist so just-logged exercise leaves the program section
+        clearForm();
         await populateExerciseList(date);
-
-        // Clear all inputs after logging
-        document.getElementById("log-exercise").value = "";
-        document.getElementById("log-weight").value = "";
-        document.getElementById("log-reps").value = "";
-        document.getElementById("log-sets").value = "3";
-        document.getElementById("last-hint").classList.add("hidden");
-        document.getElementById("log-exercise").focus();
-
+        await refreshExerciseForm();
         await renderLog();
+      }
+
+      /** Empty every field except the program; sets go back to 3 */
+      function clearForm() {
+        ["log-exercise", "log-weight", "log-reps", "log-feedback", "log-weight-b", "log-reps-b", "log-feedback-b"]
+          .forEach((id) => (document.getElementById(id).value = ""));
+        document.getElementById("log-sets").value = "3";
+        partner = null;
+        pairDismissed = false;
+        document.activeElement?.blur();
       }
 
       // ─────────────────────── RENDER LOG ───────────────────────
@@ -1489,40 +1810,39 @@
         el.value = formatted;
       });
 
-      // Trigger session load + re-render once a full DD/MM/YYYY is entered or on blur
-      document
-        .getElementById("log-date")
-        .addEventListener("blur", async (e) => {
-          const date = getLogDate();
-          if (!date) return;
-          document.getElementById("header-date").textContent = e.target.value;
-          updateTodayBtn();
-          await loadSessionIntoDropdowns(date);
-          await renderLog();
-        });
+      /** Make `iso` the selected log date and refresh the tab */
+      async function showLogDate(iso) {
+        if (editingSetId !== null) await cancelEdit();
+        lastLogDate = iso;
+        document.getElementById("log-date").value = formatDate(iso);
+        document.getElementById("header-date").textContent = formatDate(iso);
+        updateTodayBtn();
+        await loadSessionIntoDropdowns(iso);
+        await renderLog();
+      }
+
+      // Apply a typed date on Enter or when leaving the field
+      document.getElementById("log-date").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") e.target.blur();
+      });
+      document.getElementById("log-date").addEventListener("blur", async (e) => {
+        const date = getLogDate();
+        if (!date) {
+          showToast("Invalid date", "err");
+          e.target.value = formatDate(lastLogDate);
+          return;
+        }
+        if (date !== lastLogDate) await showLogDate(date);
+      });
 
       /** Move the selected date forward (+1) or backward (-1) by one day */
       async function shiftDate(delta) {
-        const current = getLogDate() || todayStr();
-        const d = new Date(current);
-        d.setDate(d.getDate() + delta);
-        const newInternal = d.toISOString().split("T")[0];
-        const newDisplay = formatDate(newInternal);
-        document.getElementById("log-date").value = newDisplay;
-        document.getElementById("header-date").textContent = newDisplay;
-        updateTodayBtn();
-        await loadSessionIntoDropdowns(newInternal);
-        await renderLog();
+        await showLogDate(addDays(getLogDate() || todayStr(), delta));
       }
 
       /** Jump straight to today */
       async function goToToday() {
-        const today = todayStr();
-        document.getElementById("log-date").value = formatDate(today);
-        document.getElementById("header-date").textContent = formatDate(today);
-        updateTodayBtn();
-        await loadSessionIntoDropdowns(today);
-        await renderLog();
+        await showLogDate(todayStr());
       }
 
       /** Show/hide the "Back to Today" chip based on whether we're on today */
@@ -1570,7 +1890,12 @@
         });
 
         const totalSets = allSets.length;
-        const totalVol = allSets.reduce((acc, s) => acc + s.weight * s.reps, 0);
+        // Volume in the current unit; timed and assisted sets don't count
+        const totalVol = Math.round(
+          allSets
+            .filter((s) => !s.type || s.type === "weight" || s.type === "bodyweight")
+            .reduce((acc, s) => acc + convert(s.weight, s.unit, unit) * s.reps, 0),
+        );
 
         // Session badge (program or legacy day type)
         const session = await db.sessions.where("date").equals(date).first();
@@ -1581,6 +1906,10 @@
         } else if (session?.dayType) {
           // Legacy: show old Push/Pull/Legs badge for older records
           sessionBadge = dayTypeBadge(session.dayType);
+        }
+        const slotByName = {};
+        if (session?.programId) {
+          (await programRows(session.programId)).rows.forEach((r) => (slotByName[r.lib.name.toLowerCase()] = r.slot));
         }
         const metaBadges = sessionBadge
           ? `<div class="flex gap-2 flex-wrap mt-2">${sessionBadge}</div>`
@@ -1616,9 +1945,9 @@
             (s, i) => `
         <tr class="border-t border-gray-700/60">
           <td class="py-2 text-gray-500 text-sm">${i + 1}</td>
-          <td class="py-2 font-bold text-base">${s.weight}<span class="text-xs text-gray-500 ml-0.5">${s.unit || unit}</span></td>
-          <td class="py-2 text-gray-300">${s.reps}&nbsp;reps</td>
-          <td class="py-2 text-gray-500 text-sm">~${epley(s.weight, s.reps)}</td>
+          <td class="py-2 font-bold text-base">${formatLoad(s)}</td>
+          <td class="py-2 text-gray-300">${formatCount(s)}</td>
+          <td class="py-2 text-gray-500 text-sm">${formatOneRM(s)}</td>
           <td class="py-2">${s.feedback ? feedbackBadge(s.feedback) : ""}</td>
           <td class="py-2 text-right">
             <button onclick="startEditSet(${s.id})"
@@ -1631,7 +1960,9 @@
           .join("");
         return `
         <div class="bg-gray-800 rounded-2xl p-4 mb-3 border border-gray-700/40">
-          <h3 class="font-extrabold text-blue-300 text-base mb-3">${escHtml(name)}</h3>
+          <h3 class="font-extrabold text-blue-300 text-base mb-3">${
+            slotByName[name.toLowerCase()] ? `<span class="text-indigo-300 text-xs mr-2">${slotByName[name.toLowerCase()]}</span>` : ""
+          }${escHtml(name)}</h3>
           <table class="w-full table-fixed">
             <thead>
               <tr class="text-xs text-gray-600 text-left">
@@ -1653,7 +1984,24 @@
       async function deleteSet(id) {
         if (!confirm("Delete this set?")) return;
         await db.sets.delete(id);
+        if (id === editingSetId) await cancelEdit();
+        await populateExerciseList(getLogDate() || todayStr());
         await renderLog();
+      }
+
+      function styleEditMode(on) {
+        const btn = document.getElementById("add-set-btn");
+        btn.textContent = on ? "✓ Update Set" : "+ Add Set";
+        [["bg-blue-600", "bg-amber-600"], ["hover:bg-blue-500", "hover:bg-amber-500"], ["shadow-blue-900/40", "shadow-amber-900/40"]]
+          .forEach(([add, edit]) => {
+            btn.classList.toggle(add, !on);
+            btn.classList.toggle(edit, on);
+          });
+        document.getElementById("edit-banner").classList.toggle("hidden", !on);
+        document.getElementById("edit-banner").classList.toggle("flex", on);
+        document.getElementById("sets-count-wrap").classList.toggle("hidden", on);
+        document.getElementById("log-exercise").readOnly = on;
+        document.getElementById("unit-toggle").textContent = formUnit;
       }
 
       async function startEditSet(id) {
@@ -1661,55 +2009,33 @@
         if (!s) return;
         const ex = await db.exercises.get(s.exerciseId);
 
-        if (ex) document.getElementById("log-exercise").value = ex.name;
+        closePicker();
+        editingSetId = id;
+        editingType = s.type || "weight";
+        formUnit = s.unit || unit;
+        document.getElementById("log-exercise").value = ex ? ex.name : "";
         document.getElementById("log-weight").value = s.weight;
         document.getElementById("log-reps").value = s.reps;
         document.getElementById("log-feedback").value = s.feedback || "";
+        styleEditMode(true);
+        await refreshExerciseForm();
 
-        editingSetId = id;
-        document.getElementById("add-set-btn").textContent = "✓ Update Set";
-        document
-          .getElementById("add-set-btn")
-          .classList.replace("bg-blue-600", "bg-amber-600");
-        document
-          .getElementById("add-set-btn")
-          .classList.replace("hover:bg-blue-500", "hover:bg-amber-500");
-        document
-          .getElementById("add-set-btn")
-          .classList.replace("shadow-blue-900/40", "shadow-amber-900/40");
-        document.getElementById("edit-banner").classList.remove("hidden");
-        document.getElementById("edit-banner").classList.add("flex");
-        document.getElementById("sets-count-wrap").classList.add("hidden");
-
-        document
-          .getElementById("content")
-          .scrollTo({ top: 0, behavior: "smooth" });
+        document.getElementById("content").scrollTo({ top: 0, behavior: "smooth" });
         document.getElementById("log-weight").focus();
       }
 
-      function cancelEdit() {
+      async function cancelEdit() {
         editingSetId = null;
-        document.getElementById("add-set-btn").textContent = "+ Add Set";
-        document
-          .getElementById("add-set-btn")
-          .classList.replace("bg-amber-600", "bg-blue-600");
-        document
-          .getElementById("add-set-btn")
-          .classList.replace("hover:bg-amber-500", "hover:bg-blue-500");
-        document
-          .getElementById("add-set-btn")
-          .classList.replace("shadow-amber-900/40", "shadow-blue-900/40");
-        document.getElementById("edit-banner").classList.add("hidden");
-        document.getElementById("edit-banner").classList.remove("flex");
-        document.getElementById("sets-count-wrap").classList.remove("hidden");
-
-        document.getElementById("log-weight").value = "";
-        document.getElementById("log-reps").value = "";
-        document.getElementById("log-sets").value = "3";
+        formUnit = unit;
+        clearForm();
+        styleEditMode(false);
+        await refreshExerciseForm();
       }
 
       // ─────────────────────── HISTORY ───────────────────────
+      let historySeq = 0;
       async function renderHistory(filter = "") {
+        const seq = ++historySeq;
         const container = document.getElementById("history-list");
         let exercises = await db.exercises.orderBy("name").toArray();
         if (filter) {
@@ -1736,30 +2062,46 @@
           programsById[p.id] = p;
         });
 
-        // Compute PR & total sets for each exercise
+        // Compute the record for each exercise, based on how it was last logged
         const items = (
           await Promise.all(
             exercises.map(async (ex) => {
-              const sets = await db.sets
-                .where("exerciseId")
-                .equals(ex.id)
-                .toArray();
+              const sets = await db.sets.where("exerciseId").equals(ex.id).toArray();
               if (!sets.length) return null;
-              const pr = sets.reduce(
-                (b, s) => (s.weight > b.weight ? s : b),
-                sets[0],
+              const latest = [...sets].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id).pop();
+              const type = latest.type || "weight";
+              const same = sets.filter((s) => (s.type || "weight") === type);
+              const kg = (s) => convert(s.weight, s.unit, "kg");
+              const better = {
+                weight: (a, b) => kg(a) - kg(b) || a.reps - b.reps,
+                bodyweight: (a, b) => kg(a) - kg(b) || a.reps - b.reps,
+                timed: (a, b) => a.reps - b.reps || kg(a) - kg(b),
+                assisted: (a, b) => kg(b) - kg(a) || a.reps - b.reps, // less help is better
+              }[type];
+              const pr = same.reduce((best, s) => (better(s, best) > 0 ? s : best), same[0]);
+              const u = pr.unit || unit;
+              const headline =
+                type === "timed" ? `${pr.reps} s`
+                : type === "bodyweight" ? (pr.weight ? `+${pr.weight} ${u}` : `${pr.reps} reps`)
+                : type === "assisted" ? `${pr.weight} ${u} assist`
+                : `${pr.weight} ${u}`;
+              const best1RM = Math.round(
+                same.reduce((b, s) => Math.max(b, epley(convert(s.weight, s.unit, u), s.reps)), 0),
               );
-              const best1RM = sets.reduce(
-                (b, s) => Math.max(b, epley(s.weight, s.reps)),
-                0,
-              );
-              return { ex, sets, pr, best1RM };
+              const sub = type === "weight" && pr.weight > 0 ? `PR · ~${best1RM} 1RM` : "PR";
+              return { ex, sets, headline, sub };
             }),
           )
         ).filter(Boolean);
 
+        if (seq !== historySeq) return; // a newer search replaced this one
+        if (!items.length) {
+          container.innerHTML = `<p class="text-gray-500 text-center py-12">No logged exercises found.</p>`;
+          return;
+        }
+
         container.innerHTML = items
-          .map(({ ex, sets, pr, best1RM }) => {
+          .map(({ ex, sets, headline, sub }) => {
             const byDate = {};
             sets.forEach((s) => {
               (byDate[s.date] = byDate[s.date] || []).push(s);
@@ -1786,9 +2128,9 @@
                     (s, i) => `
         <tr class="border-t border-gray-700/60">
           <td class="py-1.5 text-gray-500 text-sm">${i + 1}</td>
-          <td class="py-1.5 font-semibold">${s.weight}<span class="text-xs text-gray-500 ml-0.5">${s.unit || unit}</span></td>
-          <td class="py-1.5 text-gray-300">${s.reps}&nbsp;reps</td>
-          <td class="py-1.5 text-gray-500 text-sm">~${epley(s.weight, s.reps)}</td>
+          <td class="py-1.5 font-semibold">${formatLoad(s)}</td>
+          <td class="py-1.5 text-gray-300">${formatCount(s)}</td>
+          <td class="py-1.5 text-gray-500 text-sm">${formatOneRM(s)}</td>
           <td class="py-1.5">${s.feedback ? feedbackBadge(s.feedback) : ""}</td>
         </tr>`,
                   )
@@ -1817,11 +2159,11 @@
           onclick="toggleAccordion('hist-${ex.id}')">
           <div class="min-w-0">
             <div class="font-bold text-white truncate">${escHtml(ex.name)}</div>
-            <div class="text-xs text-gray-500 mt-0.5">${sets.length} sets · ${dates.length} sessions</div>
+            <div class="text-xs text-gray-500 mt-0.5">${sets.length} set${sets.length === 1 ? "" : "s"} · ${dates.length} session${dates.length === 1 ? "" : "s"}</div>
           </div>
           <div class="text-right shrink-0">
-            <div class="text-blue-400 font-extrabold">${pr.weight} ${pr.unit || unit}</div>
-            <div class="text-xs text-gray-500">PR · ~${best1RM} 1RM</div>
+            <div class="text-blue-400 font-extrabold">${escHtml(headline)}</div>
+            <div class="text-xs text-gray-500">${sub}</div>
           </div>
         </button>
         <div id="hist-${ex.id}" class="hidden px-4 pb-4 border-t border-gray-700/40 pt-3 max-h-72 overflow-y-auto">
@@ -1845,8 +2187,8 @@
       // ─────────────────────── STATS ───────────────────────
       async function renderStats() {
         const totalSets = await db.sets.count();
-        const totalExercises = await db.exercises.count();
         const allSets = await db.sets.toArray();
+        const totalExercises = new Set(allSets.map((s) => s.exerciseId)).size;
         const sessions = new Set(allSets.map((s) => s.date)).size;
 
         document.getElementById("stats-panel").innerHTML = `
@@ -1876,7 +2218,7 @@
           const programs = await db.programs.toArray();
           const programExercises = await db.programExercises.toArray();
           const payload = {
-            version: 5,
+            version: 6,
             exportedAt: new Date().toISOString(),
             exercises,
             sets,
@@ -1895,11 +2237,114 @@
             download: `gymlog-backup-${todayStr()}.json`,
           });
           a.click();
-          URL.revokeObjectURL(url);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
           showToast("Backup downloaded ✓");
         });
 
       // ─────────────────────── IMPORT ───────────────────────
+
+      /** Add only the rows the database doesn't already hold (identical sets may legitimately repeat) */
+      async function addMissing(table, rows, keyOf) {
+        const have = {};
+        (await table.toArray()).forEach((r) => (have[keyOf(r)] = (have[keyOf(r)] || 0) + 1));
+        const fresh = rows.filter((r) => {
+          const k = keyOf(r);
+          if (have[k] > 0) { have[k]--; return false; }
+          return true;
+        });
+        await table.bulkAdd(fresh);
+        return fresh.length;
+      }
+
+      async function importData(data) {
+        return db.transaction("rw", db.tables, async () => {
+          // Exercises (matched by name)
+          const exIds = {};
+          const known = await db.exercises.toArray();
+          for (const ex of data.exercises) {
+            let found = known.find((x) => sameName(x.name, ex.name));
+            if (!found) {
+              found = { name: ex.name };
+              found.id = await db.exercises.add({ name: ex.name });
+              known.push(found);
+            }
+            exIds[ex.id] = found.id;
+          }
+
+          const sets = data.sets
+            .filter((s) => exIds[s.exerciseId] !== undefined)
+            .map((s) => ({
+              exerciseId: exIds[s.exerciseId],
+              date: String(s.date),
+              weight: Number(s.weight) || 0,
+              reps: Number(s.reps) || 0,
+              unit: s.unit === "lbs" ? "lbs" : "kg",
+              type: ["bodyweight", "timed", "assisted"].includes(s.type) ? s.type : "weight",
+              feedback: s.feedback || "",
+            }));
+          const imported = await addMissing(db.sets, sets, (s) =>
+            [s.exerciseId, s.date, s.weight, s.reps, s.unit || "kg", s.type || "weight", s.feedback || ""].join("|"),
+          );
+
+          // Library
+          const libIds = {};
+          const lib = await db.exercisesLib.toArray();
+          for (const ex of data.exercisesLib || []) {
+            const details = { muscleGroup: ex.muscleGroup || "", type: ex.type || "weight", cue: ex.cue || "" };
+            const found = lib.find((x) => sameName(x.name, ex.name));
+            if (found) {
+              libIds[ex.id] = found.id;
+              if (data.version >= 6) await db.exercisesLib.update(found.id, details);
+            } else {
+              const row = { name: ex.name, ...details };
+              row.id = await db.exercisesLib.add({ ...row });
+              lib.push(row);
+              libIds[ex.id] = row.id;
+            }
+          }
+
+          // Programs: the backup's version replaces a program of the same name
+          const progIds = {};
+          const programs = await db.programs.toArray();
+          for (const p of data.programs || []) {
+            const found = programs.find((x) => sameName(x.name, p.name));
+            progIds[p.id] = found ? found.id : await db.programs.add({ name: p.name, notes: p.notes || "" });
+            const rows = (data.programExercises || [])
+              .filter((pe) => pe.programId === p.id && libIds[pe.exerciseLibId] !== undefined)
+              .sort((a, b) => a.order - b.order)
+              .map((pe, i) => ({
+                programId: progIds[p.id],
+                exerciseLibId: libIds[pe.exerciseLibId],
+                order: i,
+                group: pe.group ?? null,
+              }));
+            await db.programExercises.where("programId").equals(progIds[p.id]).delete();
+            await db.programExercises.bulkAdd(rows);
+          }
+
+          // Sessions (program ids are remapped)
+          for (const sess of data.sessions || []) {
+            const programId = progIds[sess.programId] ?? null;
+            const exists = await db.sessions.where("date").equals(sess.date).first();
+            if (!exists) await db.sessions.add({ date: sess.date, programId, dayType: sess.dayType || "" });
+            else if (!exists.programId && programId) await db.sessions.update(exists.id, { programId });
+          }
+
+          await addMissing(
+            db.coffee,
+            (data.coffee || []).map((c) => ({
+              date: String(c.date),
+              location: c.location || "",
+              shots: Number(c.shots) || 0,
+              rating: c.rating ?? null,
+            })),
+            (c) => [c.date, c.location || "", c.shots, c.rating ?? ""].join("|"),
+          );
+
+          return imported;
+        });
+      }
+
       document
         .getElementById("import-file")
         .addEventListener("change", async (e) => {
@@ -1907,135 +2352,21 @@
           if (!file) return;
 
           try {
-            const text = await file.text();
-            const data = JSON.parse(text);
+            const data = JSON.parse(await file.text());
             if (!data.exercises || !data.sets)
               throw new Error("Invalid backup file format.");
 
             if (
-              !confirm(
-                `Import ${data.exercises.length} exercises and ${data.sets.length} sets?\n\nThis will MERGE with existing data (no duplicates overwritten).`,
+              confirm(
+                `Import ${data.exercises.length} exercises and ${data.sets.length} sets?\n\nEntries you already have are skipped. Programs with the same name are replaced by the backup's version.`,
               )
             ) {
-              e.target.value = "";
-              return;
+              const imported = await importData(data);
+              showToast(`Imported ${imported} new sets ✓`);
+              await populateProgramDropdown();
+              await showLogDate(getLogDate() || todayStr());
+              await renderStats();
             }
-
-            // Import exercises (skip duplicates by name)
-            const newExerciseMap = {};
-            for (const ex of data.exercises) {
-              const existing = (await db.exercises.toArray()).find(
-                (x) => x.name.toLowerCase() === ex.name.toLowerCase(),
-              );
-              if (existing) {
-                newExerciseMap[ex.id] = existing.id;
-              } else {
-                const newId = await db.exercises.add({ name: ex.name });
-                newExerciseMap[ex.id] = newId;
-              }
-            }
-
-            // Import sets (remap exerciseId)
-            let imported = 0;
-            for (const s of data.sets) {
-              const newExId = newExerciseMap[s.exerciseId];
-              if (newExId !== undefined) {
-                await db.sets.add({
-                  exerciseId: newExId,
-                  date: s.date,
-                  weight: s.weight,
-                  reps: s.reps,
-                  unit: s.unit || "kg",
-                  feedback: s.feedback || "",
-                });
-                imported++;
-              }
-            }
-
-            // Import sessions
-            if (data.sessions) {
-              for (const sess of data.sessions) {
-                const exists = await db.sessions
-                  .where("date")
-                  .equals(sess.date)
-                  .first();
-                if (!exists) {
-                  await db.sessions.add({
-                    date: sess.date,
-                    programId: sess.programId || null,
-                    dayType: sess.dayType || "", // legacy
-                  });
-                }
-              }
-            }
-
-            // Import coffee entries
-            if (data.coffee) {
-              for (const c of data.coffee) {
-                await db.coffee.add({
-                  date: c.date,
-                  location: c.location || "",
-                  shots: c.shots || 0,
-                  rating: c.rating ?? null,
-                });
-              }
-            }
-
-            // Import exercisesLib (skip duplicates by name)
-            const libIdMap = {};
-            if (data.exercisesLib) {
-              for (const ex of data.exercisesLib) {
-                const existing = (await db.exercisesLib.toArray()).find(
-                  (x) => x.name.toLowerCase() === ex.name.toLowerCase(),
-                );
-                if (existing) {
-                  libIdMap[ex.id] = existing.id;
-                } else {
-                  const newId = await db.exercisesLib.add({
-                    name: ex.name,
-                    muscleGroup: ex.muscleGroup || "",
-                  });
-                  libIdMap[ex.id] = newId;
-                }
-              }
-            }
-
-            // Import programs (skip duplicates by name)
-            const progIdMap = {};
-            if (data.programs) {
-              for (const p of data.programs) {
-                const existing = (await db.programs.toArray()).find(
-                  (x) => x.name.toLowerCase() === p.name.toLowerCase(),
-                );
-                if (existing) {
-                  progIdMap[p.id] = existing.id;
-                } else {
-                  const newId = await db.programs.add({ name: p.name });
-                  progIdMap[p.id] = newId;
-                }
-              }
-            }
-
-            // Import programExercises (remap IDs)
-            if (data.programExercises) {
-              for (const pe of data.programExercises) {
-                const newProgId = progIdMap[pe.programId];
-                const newLibId = libIdMap[pe.exerciseLibId];
-                if (newProgId !== undefined && newLibId !== undefined) {
-                  await db.programExercises.add({
-                    programId: newProgId,
-                    exerciseLibId: newLibId,
-                    order: pe.order,
-                  });
-                }
-              }
-            }
-
-            showToast(`Imported ${imported} sets ✓`);
-            await populateProgramDropdown();
-            await populateExerciseList(getLogDate() || todayStr());
-            await loadSessionIntoDropdowns(getLogDate() || todayStr());
-            await renderLog();
           } catch (err) {
             showToast("Import failed: " + err.message, "err");
           }
@@ -2060,16 +2391,14 @@
           await db.exercisesLib.clear();
           await db.programs.clear();
           await db.programExercises.clear();
+          await db.meta.clear();
 
           // Re-seed built-in exercises and programs
-          await seedExercisesLib();
-          await seedPrograms();
+          await ensureData();
 
           document.getElementById("log-program").value = "";
-          document.getElementById("log-feedback").value = "";
           await populateProgramDropdown();
-          await populateExerciseList(todayStr());
-          await renderLog();
+          await showLogDate(todayStr());
           await renderStats();
           showToast("All data cleared");
         });
@@ -2104,11 +2433,8 @@
       }
 
       async function shiftCoffeeDate(delta) {
-        const current = getCoffeeDate() || todayStr();
-        const d = new Date(current);
-        d.setDate(d.getDate() + delta);
         document.getElementById("coffee-date").value = formatDate(
-          d.toISOString().split("T")[0],
+          addDays(getCoffeeDate() || todayStr(), delta),
         );
         if (coffeeView === "log") await renderCoffeeLog();
       }
@@ -2172,12 +2498,12 @@
             showToast("Enter a valid date", "err");
             return;
           }
-          if (shotsRaw === "" || isNaN(parseInt(shotsRaw))) {
-            showToast("Enter number of shots", "err");
+          const shots = Number(shotsRaw);
+          if (shotsRaw === "" || !Number.isInteger(shots) || shots < 0) {
+            showToast("Shots must be a whole number (0 or more)", "err");
             return;
           }
 
-          const shots = parseInt(shotsRaw);
           const rating = ratingRaw !== "" ? parseFloat(ratingRaw) : null;
 
           if (rating !== null && (rating < 0 || rating > 10)) {
@@ -2467,17 +2793,11 @@
       async function renderCoffeeIntakeStats() {
         const el  = document.getElementById('cal-intake-stats');
         const now = new Date();
-        const pad = n => String(n).padStart(2, '0');
 
-        // Build start date strings for each period
-        function daysAgo(n) {
-          const d = new Date(now);
-          d.setDate(d.getDate() - (n - 1));
-          return d.toISOString().split('T')[0];
-        }
-        const todayISO = now.toISOString().split('T')[0];
+        const todayISO = todayStr();
+        const daysAgo = (n) => addDays(todayISO, -(n - 1));
         const ytdStart = `${now.getFullYear()}-01-01`;
-        const ytdDays  = Math.round((now - new Date(ytdStart)) / 86400000) + 1;
+        const ytdDays = Math.round((parseISO(todayISO) - parseISO(ytdStart)) / 86400000) + 1;
 
         // Sum shots in a date range, divide by total calendar days (zeros included)
         async function avgForPeriod(start, days) {
@@ -2501,19 +2821,16 @@
         ];
 
         function meterInfo(avg) {
-          if (avg < 1) return { color: '#6b7280', label: 'Very Low'  };
-          if (avg < 2) return { color: '#3b82f6', label: 'Low'       };
-          if (avg < 4) return { color: '#22c55e', label: 'Optimal'   };
-          if (avg < 5) return { color: '#eab308', label: 'Moderate'  };
-          if (avg < 6) return { color: '#f97316', label: 'High'      };
-          return             { color: '#ef4444', label: 'Dangerous'  };
+          if (avg <= 4) return { color: '#22c55e', label: 'OK' };
+          if (avg <= 6) return { color: '#eab308', label: 'Caution' };
+          return { color: '#ef4444', label: 'Over limit' };
         }
 
         el.innerHTML = `
           <div class="bg-gray-800 rounded-2xl p-4 border border-gray-700/40">
             <div class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">
               Avg Daily Shots
-              <span class="text-gray-600 font-normal normal-case ml-1">WHO optimal ≈ 4</span>
+              <span class="text-gray-600 font-normal normal-case ml-1">EFSA/FDA limit 400 mg ≈ 6 shots</span>
             </div>
             ${periods.map(({ label, avg }) => {
               const m   = meterInfo(avg);
@@ -2535,12 +2852,9 @@
             }).join('')}
             <div class="flex flex-wrap gap-x-3 gap-y-1 mt-3 pt-3 border-t border-gray-700/40">
               ${[
-                { color: '#6b7280', label: '<1 Very Low'  },
-                { color: '#3b82f6', label: '1–2 Low'      },
-                { color: '#22c55e', label: '2–4 Optimal'  },
-                { color: '#eab308', label: '4–5 Moderate' },
-                { color: '#f97316', label: '5–6 High'     },
-                { color: '#ef4444', label: '6+ Dangerous' },
+                { color: '#22c55e', label: 'Up to 4 OK' },
+                { color: '#eab308', label: '4–6 Caution' },
+                { color: '#ef4444', label: 'Over 6 Over limit' },
               ].map(l => `
                 <span class="flex items-center gap-1 text-[10px] text-gray-500">
                   <span class="w-2 h-2 rounded-full shrink-0" style="background:${l.color}"></span>
@@ -2612,10 +2926,12 @@
           return;
         }
 
-        await db.exercisesLib.add({ name, muscleGroup: muscle || "" });
+        const type = document.getElementById("lib-ex-type").value;
+        await db.exercisesLib.add({ name, muscleGroup: muscle || "", type });
         showToast("Exercise added ✓");
         document.getElementById("lib-ex-name").value = "";
         document.getElementById("lib-ex-muscle").value = "";
+        document.getElementById("lib-ex-type").value = "weight";
         await renderExercisesSection();
       }
 
@@ -2677,7 +2993,13 @@
         .map(
           (e) => `
         <div class="flex items-center justify-between bg-gray-800 rounded-xl px-3 py-2.5 mb-1.5 border border-gray-700/40">
-          <span class="text-white font-medium text-sm">${escHtml(e.name)}</span>
+          <span class="text-white font-medium text-sm flex-1 min-w-0">${escHtml(e.name)}</span>
+          <select onchange="setExerciseType(${e.id}, this.value)" aria-label="How ${escHtml(e.name)} is logged"
+            class="bg-gray-700 rounded-lg pl-2 pr-8 py-1 text-xs text-gray-300 border border-gray-600 shrink-0">
+            ${[["weight", "Weight"], ["bodyweight", "Bodyweight"], ["timed", "Timed"], ["assisted", "Assisted"]]
+              .map(([v, l]) => `<option value="${v}"${(e.type || "weight") === v ? " selected" : ""}>${l}</option>`)
+              .join("")}
+          </select>
           <button onclick="deleteExerciseFromLib(${e.id})"
             class="text-red-500 hover:text-red-400 text-lg leading-none px-2 ml-2 shrink-0">×</button>
         </div>`,
@@ -2686,6 +3008,11 @@
     </div>`,
           )
           .join("");
+      }
+
+      async function setExerciseType(id, type) {
+        await db.exercisesLib.update(id, { type });
+        showToast("Saved ✓ (applies to new sets)");
       }
 
       // ── Programs section ──────────────────────────────────────────
@@ -2730,39 +3057,41 @@
 
         const htmlParts = await Promise.all(
           programs.map(async (p) => {
-            const progExs = await db.programExercises
-              .where("programId")
-              .equals(p.id)
-              .sortBy("order");
-            const libEntries = await db.exercisesLib.bulkGet(
-              progExs.map((pe) => pe.exerciseLibId),
-            );
+            const { rows: progExs, units } = await programRows(p.id);
 
-            const exerciseRows = progExs
-              .map((pe, i) => {
-                const lib = libEntries[i];
-                if (!lib) return "";
-                return `
-        <div class="flex items-center gap-2 py-2 border-t border-gray-700/40">
-          <span class="text-xs text-gray-500 w-5 text-center shrink-0">${i + 1}</span>
-          <span class="flex-1 text-sm text-white">${escHtml(lib.name)}</span>
-          ${lib.muscleGroup ? `<span class="text-xs text-gray-500 shrink-0">${escHtml(lib.muscleGroup)}</span>` : ""}
-          <div class="flex items-center gap-1 shrink-0">
-            ${
-              i > 0
-                ? `<button onclick="moveExerciseInProgram(${pe.id},-1)" title="Move up"
-                   class="text-gray-400 hover:text-white text-sm w-6 h-6 flex items-center justify-center rounded hover:bg-gray-600">↑</button>`
-                : '<span class="w-6"></span>'
-            }
-            ${
-              i < progExs.length - 1
-                ? `<button onclick="moveExerciseInProgram(${pe.id},1)" title="Move down"
-                   class="text-gray-400 hover:text-white text-sm w-6 h-6 flex items-center justify-center rounded hover:bg-gray-600">↓</button>`
-                : '<span class="w-6"></span>'
-            }
-            <button onclick="removeExerciseFromProgram(${pe.id})"
-              class="text-red-500 hover:text-red-400 text-base w-6 h-6 flex items-center justify-center rounded hover:bg-gray-700 ml-1">×</button>
-          </div>
+            const arrow = (peId, dir, on) =>
+              on
+                ? `<button onclick="moveUnit(${peId},${dir})" title="Move ${dir < 0 ? "up" : "down"}"
+                     class="text-gray-400 hover:text-white text-sm w-6 h-6 rounded hover:bg-gray-600">${dir < 0 ? "↑" : "↓"}</button>`
+                : '<span class="w-6"></span>';
+
+            const exerciseRows = units
+              .map((u, i) => {
+                const pair = u.length > 1;
+                const rows = u
+                  .map(
+                    (pe, j) => `
+          <div class="flex items-center gap-2 py-1.5">
+            <span class="text-xs text-gray-500 w-6 text-center shrink-0">${pe.slot || i + 1}</span>
+            <span class="flex-1 min-w-0 text-sm text-white">${escHtml(pe.lib.name)}</span>
+            <div class="flex items-center gap-1 shrink-0">
+              ${arrow(pe.id, -1, j === 0 && i > 0)}
+              ${arrow(pe.id, 1, j === 0 && i < units.length - 1)}
+              <button onclick="removeExerciseFromProgram(${pe.id})"
+                class="text-red-500 hover:text-red-400 text-base w-6 h-6 rounded hover:bg-gray-700 ml-1">×</button>
+            </div>
+          </div>`,
+                  )
+                  .join("");
+                const canLink = !pair && units[i + 1]?.length === 1;
+                const action = pair
+                  ? `<button onclick="unlinkSuperset(${u[0].id})" class="text-[11px] text-gray-500 underline">Split superset</button>`
+                  : canLink
+                    ? `<button onclick="linkSuperset(${u[0].id})" class="text-[11px] text-indigo-400 underline">⛓ Superset with next</button>`
+                    : "";
+                return `<div class="border-t border-gray-700/40 py-1 ${pair ? "border-l-2 border-l-indigo-500 pl-2" : ""}">
+          ${rows}
+          <div class="pl-8">${action}</div>
         </div>`;
               })
               .join("");
@@ -2836,26 +3165,57 @@
       }
 
       async function removeExerciseFromProgram(id) {
+        const pe = await db.programExercises.get(id);
+        if (!pe) return;
         await db.programExercises.delete(id);
+        if (pe.group != null) {
+          await db.programExercises
+            .where("programId")
+            .equals(pe.programId)
+            .filter((r) => r.group === pe.group)
+            .modify({ group: null });
+        }
         await renderProgramsSection();
       }
 
-      async function moveExerciseInProgram(id, direction) {
+      /** The unit (single or superset) containing a program row, plus its neighbours */
+      async function findUnit(id) {
         const pe = await db.programExercises.get(id);
-        if (!pe) return;
+        if (!pe) return null;
+        const { units } = await programRows(pe.programId);
+        return { units, i: units.findIndex((u) => u.some((r) => r.id === id)) };
+      }
 
-        const all = await db.programExercises
-          .where("programId")
-          .equals(pe.programId)
-          .sortBy("order");
-        const idx = all.findIndex((x) => x.id === id);
-        const swapIdx = idx + direction;
-        if (swapIdx < 0 || swapIdx >= all.length) return;
+      /** Move a whole superset (or single exercise) up or down */
+      async function moveUnit(id, direction) {
+        const found = await findUnit(id);
+        if (!found) return;
+        const { units, i } = found;
+        const j = i + direction;
+        if (i < 0 || j < 0 || j >= units.length) return;
+        [units[i], units[j]] = [units[j], units[i]];
+        await db.transaction("rw", db.programExercises, async () => {
+          let order = 0;
+          for (const r of units.flat()) await db.programExercises.update(r.id, { order: order++ });
+        });
+        await renderProgramsSection();
+      }
 
-        const other = all[swapIdx];
-        // Swap order values
-        await db.programExercises.update(pe.id, { order: other.order });
-        await db.programExercises.update(other.id, { order: pe.order });
+      async function linkSuperset(id) {
+        const found = await findUnit(id);
+        const a = found?.units[found.i];
+        const b = found?.units[found.i + 1];
+        if (a?.length !== 1 || b?.length !== 1) return;
+        const group = `g${a[0].id}`;
+        await db.programExercises.update(a[0].id, { group });
+        await db.programExercises.update(b[0].id, { group });
+        await renderProgramsSection();
+      }
+
+      async function unlinkSuperset(id) {
+        const found = await findUnit(id);
+        if (!found) return;
+        for (const r of found.units[found.i]) await db.programExercises.update(r.id, { group: null });
         await renderProgramsSection();
       }
 
